@@ -8,6 +8,7 @@ import {createMenu} from './ui/menu.js';
 import {createCombat} from './combat/combat.js';
 import {createCombatAudio} from './audio/audio.js';
 import {createGraphics} from './graphics/graphics.js';
+import {loadCharacters,updateCharacters} from './characters/characters.js';
 import {loadFleet} from './vehicles/fleet.js';
 import {createTravel} from './travel/travel.js';
 import {createDirector} from './cinematic/director.js';
@@ -24,7 +25,7 @@ import {createMap} from './map/map.js';
 import {defaults,QUALITY} from './systems/settings.js';
 const $=id=>document.getElementById(id);
 async function start(){
-  const canvas=$('game'),engine=createEngine(canvas),world=(await loadFleet(),await createWorld(engine.scene)),{sun}=world;$('bar').value=0.4;
+  const canvas=$('game'),engine=createEngine(canvas),world=(await Promise.all([loadFleet(),loadCharacters()]),await createWorld(engine.scene)),{sun}=world;$('bar').value=0.4;
   let storageOk=true,stored,saved;
   try{stored=await load('settings');const a=await read('auto');if(a?.error)$('loadText').textContent='الحفظ التلقائي مش مقروء، ومتسابش';else saved=a?.data;}catch{storageOk=false;}
   const settings={...defaults,...stored};const query=new URLSearchParams(location.search);if(query.get('q') in QUALITY)settings.quality=query.get('q');engine.setQuality(settings.quality,sun);$('bar').value=0.7;
@@ -67,7 +68,7 @@ async function start(){
     if(world.blocked(state.x,state.z))state={...world.spawn,dest:state.dest,combat:state.combat,story:state.story};
     missions.reset();police.reset();crash=0;driving?.home();combat.reset(state.combat);hud();player.reset(state.x,state.z);input.look.yaw=state.yaw;input.reset();
     menu.hide();$('hud').hidden=false;missions.reset(state.story);economy.reset(state.eco);map.clear();closePanel();playing=true;arrive(world.id);
-    $('notice').textContent=!storageOk?'الحفظ غير متاح':hasModel?'':'حسام بمجسم مؤقت';
+    $('notice').textContent=!storageOk?'الحفظ غير متاح':'';
   }
   $('mapBtn').onclick=()=>map.open();$('bagBtn').onclick=()=>economy.bag();$('saveBtn').onclick=()=>saveMenu();
   const menu=createMenu($('menu'),{settings,hasSave:()=>!!saved,onLoad:loadMenu,
@@ -106,7 +107,7 @@ async function start(){
       if((timer+=dt)>5){timer=0;snapshot();}}
     world.update(dt,player.root.position);
     if(!director.active)updateCamera(engine.camera,player.root.position,input.look,world.solid,dt,player.state==='interact');
-    graphics.update(dt);graphics.render();
+    updateCharacters(dt);graphics.update(dt);graphics.render();
   });
   const net=()=>{$('net').textContent=navigator.onLine?'':'مفيش نت — بتلعب من النسخة المحفوظة';};addEventListener('online',net);addEventListener('offline',net);net();
   navigator.serviceWorker?.ready.then(()=>{window.offlineReady=true;});

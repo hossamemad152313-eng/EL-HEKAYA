@@ -10,4 +10,4 @@ export async function loadRigged(url){
   try{return await loader.loadAsync(url);}catch{missing.add(url);return null;}
 }
 /* Remove a temporary object and free its GPU geometry (re-uploaded automatically if shared). */
-export function discard(scene,o){scene.remove(o);o.traverse(c=>c.geometry?.dispose());}
+export function discard(scene,o){scene.remove(o);o.traverse(c=>{c.geometry?.dispose();c.skeleton?.dispose();});}

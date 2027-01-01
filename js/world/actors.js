@@ -1,8 +1,10 @@
 /* Temporary procedural people and vehicles until GLB models are supplied. */
 import * as THREE from 'three';
 import {mat,batch} from './kit.js';
+import {extra} from '../characters/characters.js';
 import {fleet} from '../vehicles/fleet.js';
 export function person(shirt,pants='#2e3440'){
+  const real=extra(shirt);if(real)return real;
   const g=new THREE.Group(),limbs=[];
   const part=(geo,m,y,parent=g,x=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,0);o.castShadow=parent===g&&y<1.5;/* torso only: fewer shadow draws */parent.add(o);return o;};
   part(new THREE.CapsuleGeometry(0.22,0.45,3,8),mat(shirt),1.17);part(new THREE.SphereGeometry(0.16,10,8),mat('#b8825a'),1.7);part(new THREE.SphereGeometry(0.165,10,5,0,7,0,1.2),mat('#1d1612'),1.73);

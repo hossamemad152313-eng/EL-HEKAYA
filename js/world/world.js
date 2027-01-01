@@ -16,7 +16,7 @@ export async function createWorld(scene){
     hemi.intensity=[0.9,0.7,0.3][state.time];sun.intensity=state.dust?1.2:[2.4,1.6,0.15][state.time];zone.night(state.time===2);
   }
   /* one destination in memory at a time; people/spots keep their identity for other systems */
-  function dispose(){scene.remove(zone.group);zone.group.traverse(o=>{if(!o.geometry)return;o.geometry.dispose();if(o.geometry.type==='PlaneGeometry'&&o.material.map){o.material.map.dispose();o.material.dispose();}});}
+  function dispose(){scene.remove(zone.group);zone.group.traverse(o=>{o.skeleton?.dispose();if(!o.geometry)return;o.geometry.dispose();if(o.geometry.type==='PlaneGeometry'&&o.material.map){o.material.map.dispose();o.material.dispose();}});}
   async function load(id){
     const mod=await DESTINATIONS[id].load();if(zone)dispose();
     zone=mod.create();current=id;scene.add(zone.group);people.splice(0,people.length,...zone.people);spots.splice(0,spots.length,...zone.spots);apply();
