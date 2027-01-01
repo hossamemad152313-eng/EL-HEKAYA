@@ -21,4 +21,4 @@ Note: the exact author-to-model mapping above is taken from the source page's cr
 - City Kit (Roads), City Kit (Commercial), City Kit (Industrial) — Kenney (www.kenney.nl), CC0 1.0. الشارع والمباني والأعمدة في `www/models/k_*.glb`. الإشارة اختيارية بس مستحبة.
 
 ## Characters
-assets/models/people (w_*.glb, anims_ue.json) come from ala-ganb. The material names suggest MakeHuman bodies and the animation names suggest Mixamo motion; neither is confirmed by a licence file.
+assets/textures/people: 12 photo characters from el-mawqef (four views each). Their origin is not recorded. If any shows a real person, get their permission before publishing.

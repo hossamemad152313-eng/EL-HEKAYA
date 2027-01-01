@@ -115,7 +115,7 @@ async function start(){
       $('wheel').style.transform=`rotate(${driving.wheelTurn}rad)`;}
     else{if(cam.view?.enabled){cam.clearViewOffset();cam.fov=60;cam.updateProjectionMatrix();}}
     if(!director.active&&!cab)updateCamera(engine.camera,player.root.position,input.look,world.solid,dt,player.state==='interact');
-    updateCharacters(dt);graphics.update(dt);graphics.render();
+    graphics.update(dt);updateCharacters(dt,engine.camera,world.time);graphics.render();
   });
   const net=()=>{$('net').textContent=navigator.onLine?'':'مفيش نت — بتلعب من النسخة المحفوظة';};addEventListener('online',net);addEventListener('offline',net);net();
   navigator.serviceWorker?.ready.then(()=>{window.offlineReady=true;});

@@ -1,41 +1,45 @@
-/* Rigged people: GLB bodies plus shared animation data (anims_ue.json) turned into three.js clips. */
+/* Photo people: a camera-facing card showing the front, back, left or right photo, with animated legs. */
 import * as THREE from 'three';
-import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import {loadRigged} from '../core/assets.js';
-import {clipAnimator} from '../player/animator.js';
-/* name: [model file, animation rig] */
-const FILES={me:['p3_me_hi','man'],man:['p3_man','man'],biz:['p3_biz','biz'],doc:['p3_doc','doc'],nurse:['p3_nurse','nurse'],teen:['p3_teen','teen']},
-  NAMES={Idle:'Idle',Walk:'Walk',Run:'Run',Punch:'Punch','Hit Reaction':'Hit Reaction',Death:'Down','Sitting Idle':'Sitting Idle'};
-const types={},live=new Set();
+/* name: height in metres */
+const H={me_track:1.76,blackshirt:1.76,orange:1.74,tracksuit:1.78,suit:1.76,old_gray:1.68,abaya:1.62,lavender:1.62,hijabgray:1.6,hijab_blue:1.6,hijab_pink:1.6,hijab_teal:1.6},VIEWS=['front','L','back','R'];
+const tex={},live=new Set();
 export async function loadCharacters(){
-  await Promise.all(Object.entries(FILES).map(async([key,[file,rig]])=>{
-    let data;try{data=await (await fetch(`assets/models/people/anims_o_${rig}.json`)).json();}catch(e){console.warn('animations unavailable',e);return;}
-    const g=await loadRigged(`assets/models/people/${file}.glb`);if(!g)return;
-    const hips=g.scene.getObjectByName('Hips'),p=hips?.position,rest=data._hr??[0,0,0],clips=[];
-    for(const [from,name] of Object.entries(NAMES)){const c=data[from];if(!c)continue;
-      const times=Array.from({length:c.n},(_,i)=>Math.min(c.dur,i/c.fps));
-      const tracks=Object.entries(c.q).filter(([b])=>g.scene.getObjectByName(b)).map(([b,q])=>new THREE.QuaternionKeyframeTrack(b+'.quaternion',times,q));
-      if(c.hy&&hips)tracks.push(new THREE.VectorKeyframeTrack('Hips.position',times,c.hy.map((v,i)=>[p.x,p.y,p.z][i%3]+v-rest[i%3])));
-      clips.push(new THREE.AnimationClip(name,c.dur,tracks));}
-    types[key]={scene:g.scene,clips};
-  }));
+  const loader=new THREE.TextureLoader();
+  await Promise.all(Object.keys(H).flatMap(n=>VIEWS.map(async v=>{try{const t=await loader.loadAsync(`assets/textures/people/${n}_${v}.webp`);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;tex[n+v]=t;}catch(e){console.warn('missing photo',n,v);}})));
 }
-/* Returns {root, update(state,speed,dt)}, or null if the files did not load. */
-export function character(key,tint,shadow=false){
-  const t=types[key]??types.man;if(!t)return null;
-  const root=new THREE.Group(),model=clone(t.scene);root.add(model);
-  model.traverse(o=>{if(!o.isMesh)return;o.castShadow=shadow;o.frustumCulled=false;if(tint){o.material=o.material.clone();o.material.color.multiply(new THREE.Color(tint));}});
-  const anim=clipAnimator(model,t.clips);anim.update('idle',0,Math.random()*2);
-  return {root,update:anim.update};
+const geo=new THREE.PlaneGeometry(1,1,6,16).translate(0,0.5,0),disc=new THREE.CircleGeometry(0.32,16).rotateX(-Math.PI/2),shade=new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0.35,depthWrite:false});
+const LEGS=`#include <begin_vertex>
+ float k=max(0.,.46-position.y)/.46,s=position.x<0.?-1.:1.;
+ if(side>.5) transformed.x+=sin(phase)*s*k*.22*amount; else transformed.y+=max(0.,sin(phase)*s)*k*.07*amount;`;
+/* Returns {root, update(state,speed,dt)}, or null if the photos did not load. */
+export function character(name,tint='#ffffff'){
+  if(!tex[name+'front'])return null;
+  const root=new THREE.Group(),u={phase:{value:0},amount:{value:0},side:{value:0}},base=new THREE.Color(tint);
+  const m=new THREE.MeshBasicMaterial({map:tex[name+'front'],alphaTest:0.5,side:THREE.DoubleSide,toneMapped:false});
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='uniform float phase,amount,side;\n'+s.vertexShader.replace('#include <begin_vertex>',LEGS);};m.customProgramCacheKey=()=>'photo';
+  const card=new THREE.Mesh(geo,m);card.frustumCulled=false;const blob=new THREE.Mesh(disc,shade);blob.position.y=0.02;root.add(card,blob);
+  let state='idle',t=0;
+  root.userData.face=(camera,light)=>{
+    const a=new THREE.Vector3(),q=new THREE.Quaternion();root.getWorldPosition(a);root.getWorldQuaternion(q);
+    const ahead=new THREE.Vector3(0,0,1).applyQuaternion(q),heading=Math.atan2(ahead.x,ahead.z),toCam=Math.atan2(camera.position.x-a.x,camera.position.z-a.z);
+    const view=((Math.round((toCam-heading)/(Math.PI/2))%4)+4)%4,map=tex[name+VIEWS[view]]??tex[name+'front'];
+    if(m.map!==map)m.map=map;u.side.value=view%2;
+    const h=H[name]*(state.startsWith('crouch')?0.72:1),w=H[name]*map.image.width/map.image.height;card.scale.set(w,h,1);card.rotation.y=toCam-heading;
+    card.rotation.z=state.startsWith('punch')||state==='swing'?-0.16*Math.sin(t*14):0;m.color.copy(base).multiplyScalar(light);
+  };
+  function update(next,speed,dt){state=next;t+=dt;const moving=speed>0.2;u.amount.value=moving?1:0;if(moving)u.phase.value+=dt*speed*3.2;card.position.y=moving?Math.abs(Math.sin(u.phase.value))*0.035:0;}
+  live.add(root);return {root,update};
 }
-const KEYS=['man','biz','teen','doc','nurse'];let n=0;
+const CROWD=['hijab_blue','orange','abaya','suit','hijab_pink','tracksuit','lavender','old_gray','hijabgray','blackshirt','hijab_teal'];let n=0;
 /* Street people keep the old interface: userData.walk(time, amount) and userData.limbs. */
 export function extra(shirt){
-  /* police officers are the only tinted ones */
-  const police=shirt==='#26344f',c=character(police?'man':KEYS[n++%KEYS.length],police?'#4a5f9a':undefined);if(!c)return null;
+  const police=shirt==='#26344f',name=police?'blackshirt':shirt==='#222226'?'suit':CROWD[n++%CROWD.length],c=character(name,police?'#6f86d8':undefined);if(!c)return null;
   const g=c.root,limbs=[0,1,2,3].map(()=>({rotation:{x:0}}));let want='idle';
-  g.userData={limbs,walk:(t,a)=>{want=a>0.3?'walk':'idle';},
-    tick(dt){const punching=limbs[3].rotation.x<-1.2;c.update(punching?'punch':want,want==='walk'?1.8:0,dt);want='idle';limbs[3].rotation.x=0;}};
-  live.add(g);return g;
+  Object.assign(g.userData,{limbs,walk:(t,a)=>{want=a>0.3?'walk':'idle';},
+    tick(dt){c.update(limbs[3].rotation.x<-1.2?'punch':want,want==='walk'?1.8:0,dt);want='idle';limbs[3].rotation.x=0;}});
+  return g;
 }
-export function updateCharacters(dt){for(const g of live){let top=g;while(top.parent)top=top.parent;/* removed with its district */if(!top.isScene){live.delete(g);continue;}if(g.visible)g.userData.tick(dt);}}
+export function updateCharacters(dt,camera,time){
+  for(const g of live){let top=g;while(top.parent)top=top.parent;/* removed with its scene or district */if(!top.isScene){if(g.userData.seen)live.delete(g);continue;}
+    g.userData.seen=true;g.userData.tick?.(dt);g.userData.face(camera,[1,0.85,0.45][time]);}
+}
