@@ -1,45 +1,108 @@
-/* Photo people: a camera-facing card showing the front, back, left or right photo, with animated legs. */
+/* Rigged 3D bodies wearing the people photos, so every move is a real skeletal animation. */
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {loadRigged} from '../core/assets.js';
+import {clipAnimator} from '../player/animator.js';
 import * as THREE from 'three';
 /* name: height in metres */
-const H={me_track:1.76,blackshirt:1.76,orange:1.74,tracksuit:1.78,suit:1.76,old_gray:1.68,abaya:1.62,lavender:1.62,hijabgray:1.6,hijab_blue:1.6,hijab_pink:1.6,hijab_teal:1.6},VIEWS=['front','L','back','R'];
-const tex={},live=new Set();
-export async function loadCharacters(){
-  const loader=new THREE.TextureLoader();
-  await Promise.all(Object.keys(H).flatMap(n=>VIEWS.map(async v=>{try{const t=await loader.loadAsync(`assets/textures/people/${n}_${v}.webp`);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;tex[n+v]=t;}catch(e){console.warn('missing photo',n,v);}})));
+const H={me_track:1.76,blackshirt:1.76,orange:1.74,tracksuit:1.78,suit:1.76,old_gray:1.68,abaya:1.65,lavender:1.65,hijabgray:1.64,hijab_blue:1.64,hijab_pink:1.64,hijab_teal:1.64};
+const WOMEN=/abaya|lavender|hijab/,atlas={},bodies={},live=new Set();
+/* body name: [model, animation data] */
+const BODIES={man:['w_norm','anims_ue']};
+/* Photo landmarks in units of body height: y from the top, x out from the centre line. */
+const J={neck:[0,.17],shoulder:[.1,.2],elbow:[.128,.35],wrist:[.142,.49],hip:[.055,.5],knee:[.06,.72],ankle:[.065,.95]};
+const PART=[[/hand|finger|thumb|index|middle|ring|pinky|lowerarm|forearm/i,'elbow','wrist'],[/upperarm|(left|right)arm/i,'shoulder','elbow'],[/calf|(left|right)leg|foot|toe|ball/i,'knee','ankle'],[/thigh|upleg/i,'hip','knee']];
+/* Re-maps every vertex onto the matching spot of the front or back photo, limb by limb. */
+function wrap(scene){
+  scene.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(scene),height=box.max.y-box.min.y,bones={};
+  scene.traverse(o=>{if(o.isBone)bones[o.name]=o.getWorldPosition(new THREE.Vector3());});
+  const names=Object.keys(bones),find=(re,left)=>names.find(n=>re.test(n)&&(bones[n].x>0)===left);
+  const ENDS={shoulder:/^(upperarm|(Left|Right)Arm$)/,elbow:/^(lowerarm|(Left|Right)ForeArm$)/,wrist:/^(hand_.$|(Left|Right)Hand$)/,hip:/^(thigh|(Left|Right)UpLeg$)/,knee:/^(calf|(Left|Right)Leg$)/,ankle:/^(foot|(Left|Right)Foot$)/};
+  const neckName=names.find(n=>/^(neck_01|neck)$/i.test(n)),neckY=neckName?bones[neckName].y:box.min.y+height*.84,hipName=find(ENDS.hip,true),hipY=hipName?bones[hipName].y:box.min.y+height*.5;
+  const v=new THREE.Vector3(),tri=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()],normal=new THREE.Vector3(),tmp=new THREE.Vector3();
+  scene.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh)return;
+    const geo=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone(),count=geo.attributes.position.count,uv=new Float32Array(count*2),idx=geo.attributes.skinIndex,w=geo.attributes.skinWeight;
+    mesh.geometry=geo;mesh.skeleton.update();
+    for(let i=0;i<count;i+=3){
+      for(let k=0;k<3;k++)mesh.getVertexPosition(i+k,tri[k]).applyMatrix4(mesh.matrixWorld);
+      normal.subVectors(tri[1],tri[0]).cross(tmp.subVectors(tri[2],tri[0]));const back=normal.z<-0.2*normal.length();
+      for(let k=0;k<3;k++){
+        v.copy(tri[k]);let best=0;for(let j=1;j<4;j++)if(w.getComponent(i+k,j)>w.getComponent(i+k,best))best=j;
+        const bone=mesh.skeleton.bones[idx.getComponent(i+k,best)].name,part=PART.find(p=>p[0].test(bone)),left=v.x>0;
+        let X,Y;const a=part&&find(ENDS[part[1]],left),b=part&&find(ENDS[part[2]],left);
+        if(a&&b){
+          const A=bones[a],B=bones[b],dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy)||1,t=((v.x-A.x)*dx+(v.y-A.y)*dy)/(len*len),off=((v.x-A.x)*-dy+(v.y-A.y)*dx)/len/height;
+          const s=left?1:-1,P=[J[part[1]][0]*s,J[part[1]][1]],Q=[J[part[2]][0]*s,J[part[2]][1]],qx=Q[0]-P[0],qy=P[1]-Q[1],l=Math.hypot(qx,qy);
+          X=P[0]+qx*t+(-qy/l)*off;Y=P[1]-qy*t-(qx/l)*off;
+        }else{
+          X=v.x/height;
+          Y=v.y>neckY?J.neck[1]*(box.max.y-v.y)/(box.max.y-neckY):J.neck[1]+(J.hip[1]-J.neck[1])*(neckY-v.y)/(neckY-hipY);
+        }
+        /* the front photo shows the person's left on the right of the picture; the back photo the reverse */
+        const px=128+(back?-X:X)*768;
+        uv[(i+k)*2]=((back?256:0)+Math.min(254,Math.max(2,px)))/512;uv[(i+k)*2+1]=1-Math.min(.995,Math.max(.005,Y));
+      }
+    }
+    geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  });
+  return height;
 }
-const geo=new THREE.PlaneGeometry(1,1,6,16).translate(0,0.5,0),disc=new THREE.CircleGeometry(0.32,16).rotateX(-Math.PI/2),shade=new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0.35,depthWrite:false});
-const LEGS=`#include <begin_vertex>
- float k=max(0.,.46-position.y)/.46,s=position.x<0.?-1.:1.;
- if(side>.5) transformed.x+=sin(phase)*s*k*.22*amount; else transformed.y+=max(0.,sin(phase)*s)*k*.07*amount;`;
-/* Returns {root, update(state,speed,dt)}, or null if the photos did not load. */
-export function character(name,tint='#ffffff'){
-  if(!tex[name+'front'])return null;
-  const root=new THREE.Group(),u={phase:{value:0},amount:{value:0},side:{value:0}},base=new THREE.Color(tint);
-  const m=new THREE.MeshBasicMaterial({map:tex[name+'front'],alphaTest:0.5,side:THREE.DoubleSide,toneMapped:false});
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader='uniform float phase,amount,side;\n'+s.vertexShader.replace('#include <begin_vertex>',LEGS);};m.customProgramCacheKey=()=>'photo';
-  const card=new THREE.Mesh(geo,m);card.frustumCulled=false;const blob=new THREE.Mesh(disc,shade);blob.position.y=0.02;root.add(card,blob);
-  let state='idle',t=0;
-  root.userData.face=(camera,light)=>{
-    const a=new THREE.Vector3(),q=new THREE.Quaternion();root.getWorldPosition(a);root.getWorldQuaternion(q);
-    const ahead=new THREE.Vector3(0,0,1).applyQuaternion(q),heading=Math.atan2(ahead.x,ahead.z),toCam=Math.atan2(camera.position.x-a.x,camera.position.z-a.z);
-    const view=((Math.round((toCam-heading)/(Math.PI/2))%4)+4)%4,map=tex[name+VIEWS[view]]??tex[name+'front'];
-    if(m.map!==map)m.map=map;u.side.value=view%2;
-    const h=H[name]*(state.startsWith('crouch')?0.72:1),w=H[name]*map.image.width/map.image.height;card.scale.set(w,h,1);card.rotation.y=toCam-heading;
-    card.rotation.z=state.startsWith('punch')||state==='swing'?-0.16*Math.sin(t*14):0;m.color.copy(base).multiplyScalar(light);
-  };
-  function update(next,speed,dt){state=next;t+=dt;const moving=speed>0.2;u.amount.value=moving?1:0;if(moving)u.phase.value+=dt*speed*3.2;card.position.y=moving?Math.abs(Math.sin(u.phase.value))*0.035:0;}
-  live.add(root);return {root,update};
+/* Front and back photos side by side; edge colours are smeared outward so gaps never show. */
+function paint(front,back){
+  const c=document.createElement('canvas');c.width=512;c.height=768;const g=c.getContext('2d');
+  [front,back].forEach((img,n)=>{const w=img.width*768/img.height,x=n*256+128-w/2;g.save();g.beginPath();g.rect(n*256,0,256,768);g.clip();
+    for(let d=60;d>0;d-=3){g.drawImage(img,x-d,0,w,768);g.drawImage(img,x+d,0,w,768);g.drawImage(img,x,-d/3,w,768);}
+    g.drawImage(img,x,0,w,768);g.restore();});
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+}
+export async function loadCharacters(){
+  const loader=new THREE.ImageLoader(),photo=(n,v)=>loader.loadAsync(`assets/textures/people/${n}_${v}.webp`);
+  await Promise.all(Object.keys(H).map(async n=>{try{atlas[n]=paint(await photo(n,'front'),await photo(n,'back'));}catch(e){console.warn('missing photo',n);}}));
+  for(const [kind,[file,anims]] of Object.entries(BODIES)){
+    let data;try{data=await (await fetch(`assets/models/people/${anims}.json`)).json();}catch(e){console.warn('animations unavailable',e);continue;}
+    const g=await loadRigged(`assets/models/people/${file}.glb`);if(!g)continue;
+    const hips=g.scene.getObjectByName('pelvis')??g.scene.getObjectByName('Hips'),p=hips.position.clone(),rest=data._hr??[0,0,0],clips=[];
+    for(const [from,name] of Object.entries({Idle:'Idle',Walk:'Walk',Run:'Run',Punch:'Punch','Hit Reaction':'Hit Reaction',Death:'Down',Block:'Block','Sitting Idle':'Sitting Idle'})){const c=data[from];if(!c?.q)continue;
+      const times=Array.from({length:c.n},(_,i)=>Math.min(c.dur,i/c.fps));
+      const tracks=Object.entries(c.q).filter(([b])=>g.scene.getObjectByName(b)).map(([b,q])=>new THREE.QuaternionKeyframeTrack(b+'.quaternion',times,q));
+      if(c.hy)tracks.push(new THREE.VectorKeyframeTrack(hips.name+'.position',times,c.hy.map((v,i)=>p.getComponent(i%3)+v-rest[i%3])));
+      clips.push(new THREE.AnimationClip(name,c.dur,tracks));}
+    const height=wrap(g.scene);g.scene.updateMatrixWorld(true);
+    bodies[kind]={scene:g.scene,clips,height,foot:-new THREE.Box3().setFromObject(g.scene).min.y};
+  }
+}
+/* bend angles (radians) for moves that have no recorded clip: [hip, knee, back] */
+const POSE={jump:[-.9,1.5,.1],fall:[-.5,.8,0],land:[-.8,1.4,.3],crouch:[-1.2,2,.5],crouchwalk:[-.9,1.5,.5],dodge:[-.5,.9,-.3]};
+const axis=new THREE.Vector3(),q=new THREE.Quaternion();
+function bend(bone,root,angle){if(!bone||Math.abs(angle)<.01)return;root.getWorldQuaternion(q);axis.set(1,0,0).applyQuaternion(q);bone.getWorldQuaternion(q).invert();bone.rotateOnAxis(axis.applyQuaternion(q),angle);bone.updateMatrixWorld(true);}
+/* Returns {root, update(state,speed,dt)}, or null if the files did not load. */
+export function character(name,tint,shadow=true){
+  const body=bodies[WOMEN.test(name)?'woman':'man']??bodies.man;if(!body||!atlas[name])return null;
+  const root=new THREE.Group(),model=clone(body.scene),k=H[name]/body.height;model.scale.setScalar(k);model.position.y=body.foot*k;root.add(model);
+  const m=new THREE.MeshStandardMaterial({map:atlas[name],roughness:1,emissive:'#fff',emissiveMap:atlas[name],emissiveIntensity:0.18,side:THREE.DoubleSide});if(tint)m.color.set(tint);
+  model.traverse(o=>{if(!o.isMesh)return;if(/teeth|tongue/i.test(o.material.name)){o.visible=false;return;}o.material=m;o.castShadow=shadow;o.frustumCulled=false;});
+  const pick=re=>{const out=[];model.traverse(o=>{if(o.isBone&&re.test(o.name))out.push(o);});return out;};
+  const thighs=pick(/^(thigh_[lr]|(Left|Right)UpLeg)$/),knees=pick(/^(calf_[lr]|(Left|Right)Leg)$/),spine=pick(/^(spine_01|Spine)$/),hips=pick(/^(pelvis|Hips)$/)[0];
+  const anim=clipAnimator(model,body.clips);anim.update('idle',0,Math.random()*2);const now=[0,0,0];
+  function update(state,speed,dt){
+    anim.update(state,speed,dt);const want=POSE[state]??[0,0,0],f=1-Math.exp(-14*dt);for(let i=0;i<3;i++)now[i]+=(want[i]-now[i])*f;
+    root.updateMatrixWorld(true);
+    for(const b of thighs)bend(b,root,now[0]);for(const b of knees)bend(b,root,now[1]);for(const b of spine)bend(b,root,now[2]);
+    /* lower the body when crouched so the feet stay on the ground */
+    model.position.y=body.foot*k-(state.startsWith('crouch')||state==='land'?Math.min(1,now[1]/2)*0.35:0);
+  }
+  return {root,update};
 }
 const CROWD=['hijab_blue','orange','abaya','suit','hijab_pink','tracksuit','lavender','old_gray','hijabgray','blackshirt','hijab_teal'];let n=0;
 /* Street people keep the old interface: userData.walk(time, amount) and userData.limbs. */
 export function extra(shirt){
-  const police=shirt==='#26344f',name=police?'blackshirt':shirt==='#222226'?'suit':CROWD[n++%CROWD.length],c=character(name,police?'#6f86d8':undefined);if(!c)return null;
-  const g=c.root,limbs=[0,1,2,3].map(()=>({rotation:{x:0}}));let want='idle';
+  const police=shirt==='#26344f',name=police?'blackshirt':shirt==='#222226'?'suit':CROWD[n++%CROWD.length],c=character(name,police?'#6f86d8':undefined,false);if(!c)return null;
+  const g=c.root;live.add(g);const limbs=[0,1,2,3].map(()=>({rotation:{x:0}}));let want='idle';
   Object.assign(g.userData,{limbs,walk:(t,a)=>{want=a>0.3?'walk':'idle';},
     tick(dt){c.update(limbs[3].rotation.x<-1.2?'punch':want,want==='walk'?1.8:0,dt);want='idle';limbs[3].rotation.x=0;}});
   return g;
 }
-export function updateCharacters(dt,camera,time){
+export function updateCharacters(dt){
   for(const g of live){let top=g;while(top.parent)top=top.parent;/* removed with its scene or district */if(!top.isScene){if(g.userData.seen)live.delete(g);continue;}
-    g.userData.seen=true;g.userData.tick?.(dt);g.userData.face(camera,[1,0.85,0.45][time]);}
+    g.userData.seen=true;if(g.visible)g.userData.tick(dt);}
 }
