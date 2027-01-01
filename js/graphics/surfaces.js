@@ -9,7 +9,7 @@ const at=(x,y)=>h[((y+N)%N)*N+(x+N)%N];
 export const normalMap=tex((x,y)=>{const n=new THREE.Vector3((at(x-1,y)-at(x+1,y))*3,(at(x,y-1)-at(x,y+1))*3,1).normalize();return [n.x*127+128,n.y*127+128,n.z*127+128,255];});
 export const roughMap=tex((x,y)=>{const v=150+at(x,y)*105;return [v,v,v,255];});
 /* hex colour -> [normal strength, roughness, metalness] */
-const CLASS={'45423f':[1.2,0.95,0],'35322f':[1.6,0.8,0],'3f4244':[1.2,0.95,0],'9d917f':[0.8,0.95,0],'c6bca6':[0.8,0.95,0],'b0a58e':[0.8,0.95,0],'c8bfa8':[0.6,0.9,0],'b7ab92':[1,0.95,0],
+const CLASS={'bbbbbb':[1.2,0.95,0],'45423f':[1.2,0.95,0],'35322f':[1.6,0.8,0],'3f4244':[1.2,0.95,0],'9d917f':[0.8,0.95,0],'c6bca6':[0.8,0.95,0],'b0a58e':[0.8,0.95,0],'c8bfa8':[0.6,0.9,0],'b7ab92':[1,0.95,0],
   'ddd8cc':[0.2,0.6,0.1],'33302c':[0.2,0.45,0.8],'2b3a42':[0.2,0.45,0.8],'d9c9a0':[0.7,0.9,0],'7d6a52':[0.8,0.9,0],'7b4f2c':[0.5,0.75,0],'2f4652':[0,0.12,0.6],'3f4a52':[0.2,0.5,0.6]};
 /* world-space box projection so tiling is even on merged geometry */
 function planarUV(geo){const p=geo.attributes.position,n=geo.attributes.normal,uv=geo.attributes.uv;if(!uv||!n)return;

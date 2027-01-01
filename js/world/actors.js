@@ -1,6 +1,7 @@
 /* Temporary procedural people and vehicles until GLB models are supplied. */
 import * as THREE from 'three';
 import {mat,batch} from './kit.js';
+import {fleet} from '../vehicles/fleet.js';
 export function person(shirt,pants='#2e3440'){
   const g=new THREE.Group(),limbs=[];
   const part=(geo,m,y,parent=g,x=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,0);o.castShadow=parent===g&&y<1.5;/* torso only: fewer shadow draws */parent.add(o);return o;};
@@ -10,7 +11,8 @@ export function person(shirt,pants='#2e3440'){
   g.userData.walk=(t,a)=>limbs.forEach((l,i)=>l.rotation.x=Math.sin(t)*a*(i===0||i===3?1:-1));
   return g;
 }
-export function car(body,h){
+export function car(body,h,name,tint){
+  const real=name&&fleet(name,tint);if(real)return real;
   const g=new THREE.Group(),b=batch(),van=h>1.8;
   const s=new THREE.Shape();(van?[[-2.1,.4],[2.1,.4],[2.15,1.1],[1.6,h],[-2.1,h]]:[[-2,.4],[2,.4],[2.05,.95],[1.1,1.05],[.5,h],[-.9,h],[-1.4,1.05],[-2,1]]).forEach((p,i)=>s[i?'lineTo':'moveTo'](...p));
   const geo=new THREE.ExtrudeGeometry(s,{depth:1.6,bevelSize:0.08,bevelThickness:0.08});geo.translate(0,0,-0.8);b.add(geo,mat(body,{roughness:0.35,metalness:0.3}),0,0,0);
@@ -23,8 +25,9 @@ export function createLife(scene,colliders){
   const paths=[['z',-3.6,-20,16],['z',3.6,-20,0],['z',3.9,24,46],['z',-3.6,23,46],['x',-21.8,-30,-8],['x',-21.8,8,30],['x',-38.3,-25,20],['x',20,-28,-7]];
   paths.forEach(([axis,fixed,a,b],i)=>{for(let k=0;k<2;k++){const m=person(shirts[(i+k*3)%6]);scene.add(m);walkers.push({m,axis,fixed,a,b,pos:a+Math.random()*(b-a),dir:k?1:-1,speed:0.8+Math.random()*0.6});}});
   const idle=[[-4,-8,1.57],[4,-12,-1.57],[5.5,7,1.57],[10,4.5,-1],[-4,32,1.57],[-2.9,15.2,0]].map(([x,z,r],i)=>{const m=person(shirts[i%6],'#5a5348');m.position.set(x,0,z);m.rotation.y=r;scene.add(m);return {m,r,i};});
-  [['#e9e6da',2.1],['#f0f0ec',1.5],['#8f2d2d',1.5],['#e9e6da',2.1],['#2d4f73',1.5],['#c9c4b8',1.5]].forEach(([c,h],i)=>{const m=car(c,h),dir=i%2?1:-1;m.userData.van=h>1.8;m.rotation.y=dir>0?0:Math.PI;m.position.set(-45+i*17,0,-30+dir*3.3);scene.add(m);cars.push({m,dir});});
-  for(const [c,x,z] of [['#6d7178',-2.1,-12],['#7c1f24',2.1,36]]){const m=car(c,1.5);m.rotation.y=Math.PI/2;m.position.set(x,0,z);scene.add(m);colliders.push([x-0.9,x+0.9,z-2.2,z+2.2]);}
+  [['#e9e6da',2.1],['#f0f0ec',1.5],['#8f2d2d',1.5],['#e9e6da',2.1],['#2d4f73',1.5],['#c9c4b8',1.5]].forEach(([c,h],i)=>{const m=car(c,h,['corolla_2004','damas','vaz_2101','hiace_2000','minicab','hiace_portsaid'][i]),dir=i%2?1:-1;m.userData.van=h>1.8;m.rotation.y=dir>0?0:Math.PI;m.position.set(-45+i*17,0,-30+dir*3.3);scene.add(m);cars.push({m,dir});});
+  for(const [c,x,z] of [['#6d7178',-2.1,-12],['#7c1f24',2.1,36]]){const m=car(c,1.5,x<0?'corolla_1994':'hiace_2004');m.rotation.y=Math.PI/2;m.position.set(x,0,z);scene.add(m);colliders.push([x-0.9,x+0.9,z-2.2,z+2.2]);}
+  for(const [n,x,len] of [['isuzu_bus',-14,10],['maz_500',32,6]]){const m=fleet(n);if(!m)continue;m.position.set(x,0,-36.2);scene.add(m);colliders.push([x-len/2,x+len/2,-37.6,-34.8]);}
   const red=mat('#ff3b30',{emissive:'#ff3b30'}),green=mat('#35d07f',{emissive:'#35d07f'});
   const lamps=[-5,5].map(x=>{const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,3.4),mat('#33302c'));pole.position.set(x,1.7,-22.5);scene.add(pole);const l=new THREE.Mesh(new THREE.SphereGeometry(0.25),red);l.position.set(x,3.5,-22.5);scene.add(l);return l;});
   let t=0,wait=0;

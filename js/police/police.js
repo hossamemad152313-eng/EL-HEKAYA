@@ -11,7 +11,7 @@ export function createPolice(scene,world,player,driving,combat,siren,onBusted){
   const target=()=>driving?.active?driving.pos:player.root.position;
   const sight=(a,b,r=30)=>{const d=dist(a,b);if(d>r)return false;for(let s=0.5;s<d;s+=0.5)if(world.solid(a.x+(b.x-a.x)*s/d,a.z+(b.z-a.z)*s/d,0.02))return false;return true;};
   function vehicle(x,z,color,h,light){
-    const m=car(color,h);m.position.set(x,0,z);const bar=[-0.3,0.3].map(dx=>{const l=new THREE.Mesh(new THREE.CapsuleGeometry(0.09,0.3,3,8),mat(light,{emissive:light}).clone());l.rotation.x=Math.PI/2;l.position.set(dx-0.2,h+0.14,0);m.add(l);return l;});
+    const m=h>2?car(color,h,'hiace_2004'):car(color,h,'corolla_2004','#3f5a9a');m.position.set(x,0,z);const bar=[-0.3,0.3].map(dx=>{const l=new THREE.Mesh(new THREE.CapsuleGeometry(0.09,0.3,3,8),mat(light,{emissive:light}).clone());l.rotation.x=Math.PI/2;l.position.set(dx-0.2,h+0.14,0);m.add(l);return l;});
     scene.add(m);return {m,bar,path:[],officer:null,repath:0,end:x<0?-45:45};
   }
   function drive(u,goal,speed,dt){

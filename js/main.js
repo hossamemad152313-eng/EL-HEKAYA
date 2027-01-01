@@ -8,6 +8,7 @@ import {createMenu} from './ui/menu.js';
 import {createCombat} from './combat/combat.js';
 import {createCombatAudio} from './audio/audio.js';
 import {createGraphics} from './graphics/graphics.js';
+import {loadFleet} from './vehicles/fleet.js';
 import {createTravel} from './travel/travel.js';
 import {createDirector} from './cinematic/director.js';
 import {createMusic,setAudioHidden} from './audio/audio.js';
@@ -23,7 +24,7 @@ import {createMap} from './map/map.js';
 import {defaults,QUALITY} from './systems/settings.js';
 const $=id=>document.getElementById(id);
 async function start(){
-  const canvas=$('game'),engine=createEngine(canvas),world=await createWorld(engine.scene),{sun}=world;$('bar').value=0.4;
+  const canvas=$('game'),engine=createEngine(canvas),world=(await loadFleet(),await createWorld(engine.scene)),{sun}=world;$('bar').value=0.4;
   let storageOk=true,stored,saved;
   try{stored=await load('settings');const a=await read('auto');if(a?.error)$('loadText').textContent='الحفظ التلقائي مش مقروء، ومتسابش';else saved=a?.data;}catch{storageOk=false;}
   const settings={...defaults,...stored};const query=new URLSearchParams(location.search);if(query.get('q') in QUALITY)settings.quality=query.get('q');engine.setQuality(settings.quality,sun);$('bar').value=0.7;

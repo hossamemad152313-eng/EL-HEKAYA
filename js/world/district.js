@@ -3,14 +3,13 @@ import * as THREE from 'three';
 import {batch,mat,sign,canvasTex} from './kit.js';
 const PAINT=['#d8bd8f','#c9a27e','#b9b3a0','#cf9d76','#a9b4ad','#e0cfa6'];
 const SHOPS=['بقالة الأمانة','فول وطعمية البركة','عصير قصب النيل','صيدلية الشفاء','موبايلات المعادي','كشري التحرير','حلواني العباسية','ترزي رمسيس','مكتبة مدينة نصر','عطارة بولاق','فرن بلدي','قطع غيار شبرا'];
-const facades=PAINT.map(c=>{
-  const draw=night=>canvasTex(256,256,g=>{
-    g.fillStyle=night?'#000':c;g.fillRect(0,0,256,256);
-    if(!night)for(let i=0;i<500;i++){g.fillStyle=`rgba(60,40,20,${Math.random()*0.12})`;g.fillRect(Math.random()*256,Math.random()*256,3,2+Math.random()*14);}
-    for(const x of [36,156]){const lit=Math.random()<0.6;g.fillStyle=night?(lit?'#ffcf7a':'#000'):'#35444c';g.fillRect(x,60,64,120);
-      if(!night){g.fillStyle=Math.random()<0.5?'#4f6b57':'#7a5538';g.fillRect(x-22,60,20,120);g.fillRect(x+66,60,Math.random()*20+4,120);}}
-  });
-  const map=draw(false),em=draw(true);map.wrapS=map.wrapT=em.wrapS=em.wrapT=THREE.RepeatWrapping;
+const loader=new THREE.TextureLoader();
+/* night windows: dark pixels of a photo facade glow in randomly chosen cells */
+const facades=Array.from({length:10},(_,n)=>{
+  const c=document.createElement('canvas');c.width=c.height=128;const em=new THREE.CanvasTexture(c);em.colorSpace=THREE.SRGBColorSpace;
+  const map=loader.load(`assets/textures/fac_n${n+1}.jpg`,t=>{const g=c.getContext('2d');g.drawImage(t.image,0,0,128,128);const d=g.getImageData(0,0,128,128),p=d.data,lit=Array.from({length:64},()=>Math.random()<0.4);
+    for(let i=0;i<p.length;i+=4){const x=(i/4)%128,y=i/512|0,on=lit[(y>>4)*8+(x>>4)]&&p[i]+p[i+1]+p[i+2]<170;p[i]=on?255:0;p[i+1]=on?190:0;p[i+2]=on?100:0;}g.putImageData(d,0,0);em.needsUpdate=true;});
+  map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;for(const t of [map,em])t.wrapS=t.wrapT=THREE.RepeatWrapping;
   return new THREE.MeshStandardMaterial({map,emissive:'#fff',emissiveMap:em,emissiveIntensity:0,roughness:0.95});
 });
 export function createDistrict(){
@@ -22,16 +21,9 @@ export function createDistrict(){
     const floors=3+Math.floor(rnd()*4),h=floors*3,s=Math.sin(face),c=Math.cos(face);
     const at=(u,v)=>[cx+u*c+v*s,cz-u*s+v*c];
     const [mx,mz]=at(0,-depth/2),geo=new THREE.BoxGeometry(width,h,depth),uv=geo.attributes.uv;
-    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*Math.max(1,Math.round((i<8?depth:width)/3)),uv.getY(i)*floors);
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*Math.max(1,Math.round((i<8?depth:width)/7)),uv.getY(i)*floors/4);
     b.add(geo,facades[Math.floor(rnd()*facades.length)],mx,h/2,mz,face);
     const sw=Math.abs(s)>0.5?depth:width,sd=Math.abs(s)>0.5?width:depth;colliders.push([mx-sw/2,mx+sw/2,mz-sd/2,mz+sd/2]);
-    for(let f=1;f<floors;f++){
-      if(rnd()<0.6){const u=(rnd()-0.5)*(width-2.4);let [x,z]=at(u,0.45);b.box(trim,2.2,0.15,0.9,x,f*3+0.1,z,face);
-        [x,z]=at(u,0.86);b.box(iron,2.2,0.07,0.05,x,f*3+1.05,z,face);
-        for(let k=-1;k<=1;k+=0.25){[x,z]=at(u+k,0.86);b.box(iron,0.04,0.9,0.04,x,f*3+0.6,z,face);}
-        if(rnd()<0.5){[x,z]=at(u,0.9);b.box(mat(['#a8443a','#3a6ea8','#e8e2d4'][f%3]),0.7,0.8,0.03,x,f*3+0.65,z,face);}}
-      else{const [x,z]=at((rnd()-0.5)*(width-1.5),0.18);b.box(white,0.9,0.55,0.35,x,f*3+0.6,z,face);}
-    }
     let [x,z]=at(0,-0.1);b.box(trim,width,0.7,0.25,x,h+0.35,z,face);
     [x,z]=at(width*0.2,-depth/2);b.cyl(tank,0.7,1.4,x,h+1.1,z);
     for(let i=0;i<3;i++){[x,z]=at((rnd()-0.5)*(width-1),-1-rnd()*(depth-2));const dish=new THREE.SphereGeometry(0.55,10,5,0,7,0,0.9);dish.rotateX(2.3);b.add(dish,white,x,h+1,z,rnd()*6);b.cyl(iron,0.04,0.7,x,h+0.35,z);}
@@ -53,7 +45,8 @@ export function createDistrict(){
   }
   row(-48,48,(x,w)=>building(x,-39.5,0,w,8));
   /* ground: asphalt, patches, sidewalks, curbs */
-  const road=mat('#45423f'),walk=mat('#9d917f'),curb=mat('#c8bfa8');
+  const asphalt=loader.load('assets/textures/asphalt.jpg');asphalt.wrapS=asphalt.wrapT=THREE.RepeatWrapping;asphalt.colorSpace=THREE.SRGBColorSpace;
+  const road=mat('#bbbbbb',{map:asphalt}),walk=mat('#9d917f'),curb=mat('#c8bfa8');
   b.box(road,100,0.04,14,0,0.02,-30);b.box(road,6,0.04,73,0,0.02,13.5);b.box(road,60,0.03,4,0,0.015,20);
   for(let i=0;i<60;i++)b.box(mat('#35322f'),0.5+rnd()*1.5,0.01,0.3+rnd(),(rnd()-0.5)*(i%2?96:5),0.045,i%2?-30+(rnd()-0.5)*13:rnd()*70-22);
   for(let x=-46;x<48;x+=5)if(Math.abs(x)>6)b.box(white,2.4,0.01,0.15,x,0.05,-30);
@@ -77,6 +70,7 @@ export function createDistrict(){
   const ad=sign('المعادي ومدينة نصر: شقق للإيجار','#7a5a12',9,2);ad.position.set(0,9,-39.3);group.add(ad);
   for(const z of [3.6,6,8.4])for(const x of [6,9])props.push([x-0.95,x+0.95,z-0.45,z+0.45]);
   const poles=[[-5,-22.5],[5,-22.5],[-9,-22.5],[9,-22.5]];for(let z=-18;z<48;z+=11)poles.push([3.2,z]);for(const [x,z] of poles)props.push([x-0.1,x+0.1,z-0.1,z+0.1]);
+  for(const [t,x,z] of [['شارع أحمد الكداح',-3.3,8],['شارع أولاد سيفين',3.3,-14],['شارع إسلام مشهور',-14,18.3]]){b.cyl(iron,0.05,3,x,1.5,z);const s=sign(t,'#1f4fa0',2.2,0.5);s.position.set(x,3.1,z);group.add(s);}
   b.build(group);
   function night(on){for(const m of facades)m.emissiveIntensity=on?0.9:0;glow.emissiveIntensity=on?2:0;for(const l of lamps)l.intensity=on?25:0;}
   return {group,colliders,props,spots,night};
