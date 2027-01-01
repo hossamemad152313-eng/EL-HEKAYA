@@ -1,0 +1,24 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#14222e"><title>الحكاية – EL HEKAYA</title>
+<link rel="icon" href="assets/icons/192.png"><link rel="apple-touch-icon" href="assets/icons/192.png"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<canvas id="game"></canvas>
+<section id="loading"><h1>الحكاية</h1><progress id="bar" max="1" value="0"></progress><p id="loadText">جاري التحميل…</p></section>
+<main id="menu" hidden></main>
+<div id="hud" hidden>
+ <button id="pause">القائمة</button><p id="notice"></p><p id="wanted"></p><p id="objective"></p><p id="gps"></p><p id="net"></p>
+ <div id="tools"><button id="mapBtn">خريطة</button><button id="bagBtn">الشنطة</button><button id="saveBtn">حفظ</button></div><p id="toast"></p>
+ <div id="dialog" hidden><b id="who"></b><p id="line"></p><div id="choices"></div></div>
+ <div id="env"><button id="time">نهار / غروب / ليل</button><button id="dust">تراب</button></div>
+ <div id="stick"><i></i></div>
+ <div id="drive" hidden><button data-drive="gas">بنزين</button><button data-drive="brake">فرامل</button><button data-drive="reverse">ريفيرس</button><button data-drive="hand">هاندبريك</button><button data-drive="horn">كلاكس</button><button data-drive="exit">انزل</button></div>
+ <div id="actions"><button data-act="sprint">جري</button><button data-act="jump">نط</button><button data-act="crouch">انحني</button><button id="use" data-act="interact">تفاعل</button><button data-fight="attack">هجوم</button><button data-fight="block">صد</button><button data-fight="dodge">مراوغة</button><button data-fight="aim">تصويب</button><button data-fight="switch">سلاح</button><button data-fight="reload">تلقيم</button><button data-fight="drop">رمي</button></div>
+</div>
+<div id="cine" hidden><div id="fade"></div><p id="sub"></p><button id="skip">تخطي</button></div>
+<div id="card" hidden><h2 id="cardTitle"></h2><progress id="cardBar" max="1" value="0"></progress><p id="cardTip"></p></div>
+<div id="panel" hidden><h2 id="panelTitle"></h2><div id="rows"></div></div>
+<div id="map" hidden><canvas width="600" height="400"></canvas><p></p><button>إغلاق</button></div>
+<p id="rotate">لف الموبايل بالعرض</p>
+<script type="module" src="js/main.js"></script></body></html>
