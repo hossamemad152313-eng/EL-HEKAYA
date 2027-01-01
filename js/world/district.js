@@ -1,17 +1,10 @@
 /* Shubra-inspired district. Procedural stand-in geometry, not a survey of a real place. */
 import * as THREE from 'three';
+import {prop} from './city.js';
 import {batch,mat,sign,canvasTex} from './kit.js';
 const PAINT=['#d8bd8f','#c9a27e','#b9b3a0','#cf9d76','#a9b4ad','#e0cfa6'];
 const SHOPS=['بقالة الأمانة','فول وطعمية البركة','عصير قصب النيل','صيدلية الشفاء','موبايلات المعادي','كشري التحرير','حلواني العباسية','ترزي رمسيس','مكتبة مدينة نصر','عطارة بولاق','فرن بلدي','قطع غيار شبرا'];
 const loader=new THREE.TextureLoader();
-/* night windows: dark pixels of a photo facade glow in randomly chosen cells */
-const facades=Array.from({length:10},(_,n)=>{
-  const c=document.createElement('canvas');c.width=c.height=128;const em=new THREE.CanvasTexture(c);em.colorSpace=THREE.SRGBColorSpace;
-  const map=loader.load(`assets/textures/fac_n${n+1}.jpg`,t=>{const g=c.getContext('2d');g.drawImage(t.image,0,0,128,128);const d=g.getImageData(0,0,128,128),p=d.data,lit=Array.from({length:64},()=>Math.random()<0.4);
-    for(let i=0;i<p.length;i+=4){const x=(i/4)%128,y=i/512|0,on=lit[(y>>4)*8+(x>>4)]&&p[i]+p[i+1]+p[i+2]<170;p[i]=on?255:0;p[i+1]=on?190:0;p[i+2]=on?100:0;}g.putImageData(d,0,0);em.needsUpdate=true;});
-  map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;for(const t of [map,em])t.wrapS=t.wrapT=THREE.RepeatWrapping;
-  return new THREE.MeshStandardMaterial({map,emissive:'#fff',emissiveMap:em,emissiveIntensity:0,roughness:0.95});
-});
 export function createDistrict(){
   const group=new THREE.Group(),b=batch(),colliders=[],props=[],spots=[],lamps=[];
   let n=0,seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
@@ -20,13 +13,9 @@ export function createDistrict(){
   function building(cx,cz,face,width,depth){
     const floors=3+Math.floor(rnd()*4),h=floors*3,s=Math.sin(face),c=Math.cos(face);
     const at=(u,v)=>[cx+u*c+v*s,cz-u*s+v*c];
-    const [mx,mz]=at(0,-depth/2),geo=new THREE.BoxGeometry(width,h,depth),uv=geo.attributes.uv;
-    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*Math.max(1,Math.round((i<8?depth:width)/7)),uv.getY(i)*floors/4);
-    b.add(geo,facades[Math.floor(rnd()*facades.length)],mx,h/2,mz,face);
+    const [mx,mz]=at(0,-depth/2),tower=prop(['bp0','bp3','bp6','bp9'][Math.floor(rnd()*4)],width,depth,mx,mz,face);
+    if(tower)group.add(tower);else b.box(mat(PAINT[n%PAINT.length]),width,h,depth,mx,h/2,mz,face);
     const sw=Math.abs(s)>0.5?depth:width,sd=Math.abs(s)>0.5?width:depth;colliders.push([mx-sw/2,mx+sw/2,mz-sd/2,mz+sd/2]);
-    let [x,z]=at(0,-0.1);b.box(trim,width,0.7,0.25,x,h+0.35,z,face);
-    [x,z]=at(width*0.2,-depth/2);b.cyl(tank,0.7,1.4,x,h+1.1,z);
-    for(let i=0;i<3;i++){[x,z]=at((rnd()-0.5)*(width-1),-1-rnd()*(depth-2));const dish=new THREE.SphereGeometry(0.55,10,5,0,7,0,0.9);dish.rotateX(2.3);b.add(dish,white,x,h+1,z,rnd()*6);b.cyl(iron,0.04,0.7,x,h+0.35,z);}
     const name=SHOPS[n++%SHOPS.length];let p=at(0,0.04);
     b.box(iron,width-1,2.4,0.06,p[0],1.2,p[1],face);
     const sg=sign(name,['#8c2f25','#1f5c4d','#1d466e','#7a5a12'][n%4],width-0.8);p=at(0,0.12);sg.position.set(p[0],2.8,p[1]);sg.rotation.y=face;group.add(sg);
@@ -57,7 +46,7 @@ export function createDistrict(){
   b.box(mat('#7d6a52'),8,3.2,0.3,8.5,1.6,2.1);b.box(mat('#7d6a52'),0.3,3.2,8,12.4,1.6,6);colliders.push([4.5,12.5,1.9,2.3],[12.2,12.5,2,10]);
   const cafe=sign('قهوة أولاد البلد','#4a2f1d',5,0.9);cafe.position.set(8,2.7,2.3);group.add(cafe);spots.push({x:7.5,z:6,text:'القهوجي: شاي ولا قهوة يا أستاذ؟'});
   /* kiosk */
-  b.box(mat('#2c6a58'),1.6,2.4,1.6,-4,1.2,14);colliders.push([-4.8,-3.2,13.2,14.8]);const k=sign('كشك الحاج سيد','#8c2f25',1.6,0.4);k.position.set(-3.17,2.1,14);k.rotation.y=Math.PI/2;group.add(k);spots.push({x:-2.4,z:14,text:'الحاج سيد: عايز حاجة ساقعة؟'});
+  const booth=prop('p_kiosk',1.8,1.8,-4,14,Math.PI/2);if(booth)group.add(booth);colliders.push([-4.8,-3.2,13.2,14.8]);const k=sign('كشك الحاج سيد','#8c2f25',1.6,0.4);k.position.set(-3.17,2.1,14);k.rotation.y=Math.PI/2;group.add(k);spots.push({x:-2.4,z:14,text:'الحاج سيد: عايز حاجة ساقعة؟'});
   /* mosque with minaret */
   const stone=mat('#d9c9a0');b.box(stone,9,6,7,-44,3,-17);colliders.push([-48.5,-39.5,-20.5,-13.5]);b.add(new THREE.SphereGeometry(2.6,16,8,0,7,0,1.57),mat('#5f8f7d'),-44,6,-17);
   b.cyl(stone,1,14,-38.5,7,-18,0.85);for(const y of [9,13])b.cyl(trim,1.35,0.35,-38.5,y,-18);b.cyl(stone,0.65,3,-38.5,15.5,-18);b.add(new THREE.ConeGeometry(0.8,1.8,10),mat('#5f8f7d'),-38.5,17.9,-18);colliders.push([-39.5,-37.5,-19,-17]);
@@ -72,6 +61,6 @@ export function createDistrict(){
   const poles=[[-5,-22.5],[5,-22.5],[-9,-22.5],[9,-22.5]];for(let z=-18;z<48;z+=11)poles.push([3.2,z]);for(const [x,z] of poles)props.push([x-0.1,x+0.1,z-0.1,z+0.1]);
   for(const [t,x,z] of [['شارع أحمد الكداح',-3.3,8],['شارع أولاد سيفين',3.3,-14],['شارع إسلام مشهور',-14,18.3]]){b.cyl(iron,0.05,3,x,1.5,z);const s=sign(t,'#1f4fa0',2.2,0.5);s.position.set(x,3.1,z);group.add(s);}
   b.build(group);
-  function night(on){for(const m of facades)m.emissiveIntensity=on?0.9:0;glow.emissiveIntensity=on?2:0;for(const l of lamps)l.intensity=on?25:0;}
+  function night(on){glow.emissiveIntensity=on?2:0;for(const l of lamps)l.intensity=on?25:0;}
   return {group,colliders,props,spots,night};
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {loadModel} from '../core/assets.js';
 /* name: [length in metres, turn needed to face +Z] */
-const SPEC={corolla_2004:[4.4,Math.PI],corolla_1994:[4.4,Math.PI],damas:[3.5,Math.PI/2],hiace_2000:[4.6,0],hiace_2004:[4.8,Math.PI],hiace_portsaid:[4.6,0],vaz_2101:[4.1,Math.PI/2],minicab:[3.6,Math.PI/2],isuzu_bus:[10,Math.PI/2],maz_500:[6,Math.PI/2]};
+const SPEC={corolla_2004:[4.4,Math.PI],corolla_1994:[4.4,Math.PI],damas:[3.5,Math.PI/2],hiace_2000:[4.6,0],hiace_2004:[4.8,Math.PI],hiace_portsaid:[4.6,0],vaz_2101:[4.1,Math.PI/2],minicab:[3.6,Math.PI/2],isuzu_bus:[10,Math.PI/2],maz_500:[6,Math.PI/2],n_policeE:[4.6,0],n_ambuE:[5.2,0],n_tuk1:[2.7,0]};
 const ready={};
 export async function loadFleet(){
   await Promise.all(Object.entries(SPEC).map(async([name,[length,yaw]])=>{
@@ -18,3 +18,5 @@ export function fleet(name,tint){
   if(tint)g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.multiply(new THREE.Color(tint));}});
   return g;
 }
+/* Same vehicle with the nose along +Z (player-driven and cinematic convention). */
+export function forward(name){const v=fleet(name);if(!v)return null;const g=new THREE.Group();v.rotation.y=-Math.PI/2;g.add(v);return g;}

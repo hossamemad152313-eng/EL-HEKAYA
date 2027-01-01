@@ -56,3 +56,29 @@ button:disabled{opacity:.4}
 #actions button,#drive button{border:2px solid var(--brass)!important;border-radius:50%!important;background:radial-gradient(circle at 35% 30%,#3a5566ee,#0b141cee);box-shadow:0 3px 8px #0009;font-weight:bold;text-align:center}
 #actions button:active,#drive button:active{background:var(--brass);color:#14222e;transform:scale(.94)}
 #tools button,#env button,#pause{border:1px solid var(--brass);border-radius:18px;background:#0b141ccc}
+/* dashboard view */
+#cockpit{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#cockpit div{position:absolute;left:0;bottom:0;width:100%;aspect-ratio:1584/672}
+#cockpit img{position:absolute;inset:0;width:100%;height:100%}
+#wheel{clip-path:ellipse(14.27% 32.14% at 21.78% 59.52%);transform-origin:21.78% 59.52%}
+#actions button,#drive button{font-size:.62rem!important;line-height:1.1}
+#actions button::before,#drive button::before{display:block;font-size:1.25rem;line-height:1.15}
+#mapBtn::before{content:"🗺️ "}#bagBtn::before{content:"🎒 "}#saveBtn::before{content:"💾 "}#pause::before{content:"☰ "}#time::before{content:"🌙 "}#dust::before{content:"🌪️ "}
+[data-act=sprint]::before{content:"🏃"}
+[data-act=jump]::before{content:"🦘"}
+[data-act=crouch]::before{content:"🧎"}
+[data-act=interact]::before{content:"✋"}
+[data-fight=attack]::before{content:"👊"}
+[data-fight=block]::before{content:"🛡️"}
+[data-fight=dodge]::before{content:"💨"}
+[data-fight=aim]::before{content:"🎯"}
+[data-fight=switch]::before{content:"🔫"}
+[data-fight=reload]::before{content:"🔄"}
+[data-fight=drop]::before{content:"🗑️"}
+[data-drive=gas]::before{content:"⛽"}
+[data-drive=brake]::before{content:"🛑"}
+[data-drive=reverse]::before{content:"⏪"}
+[data-drive=hand]::before{content:"🅿️"}
+[data-drive=horn]::before{content:"📣"}
+[data-drive=exit]::before{content:"🚪"}
+[data-drive=view]::before{content:"👁️"}

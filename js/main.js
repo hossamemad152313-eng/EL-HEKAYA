@@ -9,6 +9,7 @@ import {createCombat} from './combat/combat.js';
 import {createCombatAudio} from './audio/audio.js';
 import {createGraphics} from './graphics/graphics.js';
 import {loadCharacters,updateCharacters} from './characters/characters.js';
+import {loadCity} from './world/city.js';
 import {loadFleet} from './vehicles/fleet.js';
 import {createTravel} from './travel/travel.js';
 import {createDirector} from './cinematic/director.js';
@@ -25,7 +26,7 @@ import {createMap} from './map/map.js';
 import {defaults,QUALITY} from './systems/settings.js';
 const $=id=>document.getElementById(id);
 async function start(){
-  const canvas=$('game'),engine=createEngine(canvas),world=(await Promise.all([loadFleet(),loadCharacters()]),await createWorld(engine.scene)),{sun}=world;$('bar').value=0.4;
+  const canvas=$('game'),engine=createEngine(canvas),world=(await Promise.all([loadFleet(),loadCharacters(),loadCity()]),await createWorld(engine.scene)),{sun}=world;$('bar').value=0.4;
   let storageOk=true,stored,saved;
   try{stored=await load('settings');const a=await read('auto');if(a?.error)$('loadText').textContent='الحفظ التلقائي مش مقروء، ومتسابش';else saved=a?.data;}catch{storageOk=false;}
   const settings={...defaults,...stored};const query=new URLSearchParams(location.search);if(query.get('q') in QUALITY)settings.quality=query.get('q');engine.setQuality(settings.quality,sun);$('bar').value=0.7;
@@ -87,7 +88,7 @@ async function start(){
       const home=world.id==='cairo';economy.update(dt,home);map.update();
       if(home){missions.update(dt);$('objective').textContent=missions.hud();}if((toastT-=dt)<=0)$('toast').textContent='';
       if(driving?.active){
-        driving.update(dt);if(input.consume('horn'))audio.horn();
+        driving.update(dt);if(input.consume('horn'))audio.horn();if(input.consume('view'))driving.toggleView();
         if(input.consume('interact')){if(driving.exit())hud();else $('notice').textContent='وقف العربية الأول';}
         const s=driving.state;combat.update(dt,false);if(driving.active)$('notice').textContent=`${Math.round(Math.abs(s.speed)*3.6)} كم/س — تلفيات ${Math.round(s.damage*100)}%`;
       }else{
@@ -106,7 +107,14 @@ async function start(){
       $('wanted').textContent=home?police.hud():'';if(!home)$('notice').textContent='';
       if((timer+=dt)>5){timer=0;snapshot();}}
     world.update(dt,player.root.position);
-    if(!director.active)updateCamera(engine.camera,player.root.position,input.look,world.solid,dt,player.state==='interact');
+    /* in-car view: dashboard overlay, camera at the driver's head */
+    const cab=!director.active&&playing&&!!driving?.inside,cam=engine.camera;
+    $('cockpit').hidden=!cab;if(driving&&!driving.away&&!director.active)driving.model.visible=!cab;
+    if(cab){const s=driving.state,fx=Math.sin(s.h),fz=Math.cos(s.h),x=s.x+fz*0.35,z=s.z-fx*0.35;
+      cam.position.set(x,1.35,z);cam.lookAt(x+fx*10,1.2,z+fz*10);cam.fov=68;cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*0.2,innerWidth,innerHeight);
+      $('wheel').style.transform=`rotate(${driving.wheelTurn}rad)`;}
+    else{if(cam.view?.enabled){cam.clearViewOffset();cam.fov=60;cam.updateProjectionMatrix();}}
+    if(!director.active&&!cab)updateCamera(engine.camera,player.root.position,input.look,world.solid,dt,player.state==='interact');
     updateCharacters(dt);graphics.update(dt);graphics.render();
   });
   const net=()=>{$('net').textContent=navigator.onLine?'':'مفيش نت — بتلعب من النسخة المحفوظة';};addEventListener('online',net);addEventListener('offline',net);net();

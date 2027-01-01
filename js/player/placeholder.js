@@ -4,7 +4,7 @@ import {character} from '../characters/characters.js';
 import {mat} from '../world/kit.js';
 export function placeholder(){
   /* Hossam uses a rigged body; the jointed figure below is only the fallback */
-  const real=character('norm','#5f8f96',true);if(real)return real;
+  const real=character('me',undefined,true);if(real)return real;
   const root=new THREE.Group(),body=new THREE.Group();root.add(body);
   const add=(parent,geo,color,x,y,z=0)=>{const m=new THREE.Mesh(geo,mat(color));m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;};
   const joint=(parent,x,y)=>{const j=new THREE.Group();j.position.set(x,y,0);parent.add(j);return j;};

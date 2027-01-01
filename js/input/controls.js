@@ -26,7 +26,7 @@ export function createInput(canvas){
   }
   for(const b of document.querySelectorAll('[data-drive]')){
     const a=b.dataset.drive;
-    b.addEventListener('pointerdown',()=>{drive.add(a);if(a==='horn')pressed.add('horn');if(a==='exit')pressed.add('interact');});
+    b.addEventListener('pointerdown',()=>{drive.add(a);if(a==='horn'||a==='view')pressed.add(a);if(a==='exit')pressed.add('interact');});
     for(const t of ['pointerup','pointercancel','pointerleave'])b.addEventListener(t,()=>drive.delete(a));
   }
   const held=new Set();
@@ -36,7 +36,7 @@ export function createInput(canvas){
     for(const t of ['pointerup','pointercancel','pointerleave'])b.addEventListener(t,()=>held.delete(a));
   }
   const kb=()=>{const k=c=>keys.has(c)?1:0;setStick(k('KeyD')-k('KeyA'),k('KeyS')-k('KeyW'));};
-  const once={Space:'jump',KeyE:'interact',KeyC:'crouch',KeyH:'horn',KeyF:'attack',KeyV:'dodge',Digit1:'switch',KeyR:'reload',KeyG:'drop'};
+  const once={Space:'jump',KeyE:'interact',KeyC:'crouch',KeyH:'horn',KeyM:'view',KeyF:'attack',KeyV:'dodge',Digit1:'switch',KeyR:'reload',KeyG:'drop'};
   addEventListener('keydown',e=>{if(e.code==='Space')drive.add('hand');if(once[e.code]&&!e.repeat)pressed.add(once[e.code]);if(/^Key[WASDQZF]$|^Shift|^KeyX/.test(e.code)){keys.add(e.code);kb();}});
   addEventListener('keyup',e=>{if(e.code==='Space')drive.delete('hand');keys.delete(e.code);kb();});
   const reset=()=>{keys.clear();drive.clear();held.clear();pressed.clear();touches.clear();sprintTouch=false;stickId=null;setStick(0,0);};

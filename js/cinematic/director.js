@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {person,car} from '../world/actors.js';
 import {mat} from '../world/kit.js';
+import {forward} from '../vehicles/fleet.js';
 import {placeholder} from '../player/placeholder.js';
-import {loadModel,discard} from '../core/assets.js';
+import {discard} from '../core/assets.js';
 import {SEQUENCES} from './sequences.js';
 /* temporary airliner shape until a GLB is supplied; nose points +Z */
 function plane(){const g=new THREE.Group(),white=mat('#eef1f4',{roughness:0.3}),blue=mat('#1d466e');
@@ -18,7 +19,7 @@ export function createDirector(engine,player,driving,input,music){
     let o,anim=()=>{};
     if(name==='plane')o=plane();
     else if(name==='hossam'){const p=placeholder();o=p.root;anim=(s,dt)=>p.update(s,s==='walk'?1.6:0,dt);}
-    else if(name==='taxi')o=(await loadModel('assets/models/vehicles/taxi.glb'))??car('#eeeeea',1.5);
+    else if(name==='taxi')o=forward('corolla_2004')??car('#eeeeea',1.5);
     else{o=person(a.shirt);anim=s=>{o.userData.walk(clock*7,s==='walk'?0.5:0.02);if(s==='aim')o.userData.limbs[3].rotation.x=-1.5;};}
     o.position.set(a.at[0],0.03,a.at[1]);o.rotation.y=a.face??Math.PI;return {o,anim,face:a.face??Math.PI};
   }
