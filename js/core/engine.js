@@ -4,7 +4,7 @@ export function createEngine(canvas){
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,0.1,500);
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,1,0.3,400);
   const resize=()=>{renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();};
   addEventListener('resize',resize);
   function setQuality(name,sun){

@@ -40,5 +40,5 @@ export function createPlayer(scene,world){
   function act(name,time,force){if(!force&&(air||busy))return false;if(action==='down'&&busy)return false;action=name;busy=time;speed=0;crouch=false;return true;}
   const interact=()=>act('interact',1),face=h=>{heading=h;},dodge=()=>{if(act('dodge',0.4))dodgeT=0.35;};
   function reset(x,z){p.set(x,world.groundY(x,z),z);vy=speed=busy=landing=dodgeT=0;air=crouch=false;heading=Math.PI;}
-  return {root,ready,update,interact,act,face,dodge,reset,get heading(){return heading;},get state(){return state;},get speed(){return speed;},get busy(){return busy>0;}};
+  return {root,ready,update,get hand(){return temp.hand;},interact,act,face,dodge,reset,get heading(){return heading;},get state(){return state;},get speed(){return speed;},get busy(){return busy>0;}};
 }

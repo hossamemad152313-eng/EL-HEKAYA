@@ -29,17 +29,17 @@ export function createInput(canvas){
     b.addEventListener('pointerdown',()=>{drive.add(a);if(a==='horn'||a==='view')pressed.add(a);if(a==='exit')pressed.add('interact');});
     for(const t of ['pointerup','pointercancel','pointerleave'])b.addEventListener(t,()=>drive.delete(a));
   }
-  const held=new Set();
+  const held=new Set();let aiming=false;
   for(const b of document.querySelectorAll('[data-fight]')){
     const a=b.dataset.fight;
-    b.addEventListener('pointerdown',()=>{held.add(a);pressed.add(a);});
+    b.addEventListener('pointerdown',()=>{if(a==='aim'){aiming=!aiming;b.classList.toggle('on',aiming);return;}held.add(a);pressed.add(a);});
     for(const t of ['pointerup','pointercancel','pointerleave'])b.addEventListener(t,()=>held.delete(a));
   }
   const kb=()=>{const k=c=>keys.has(c)?1:0;setStick(k('KeyD')-k('KeyA'),k('KeyS')-k('KeyW'));};
   const once={Space:'jump',KeyE:'interact',KeyC:'crouch',KeyH:'horn',KeyM:'view',KeyF:'attack',KeyV:'dodge',Digit1:'switch',KeyR:'reload',KeyG:'drop'};
   addEventListener('keydown',e=>{if(e.code==='Space')drive.add('hand');if(once[e.code]&&!e.repeat)pressed.add(once[e.code]);if(/^Key[WASDQZF]$|^Shift|^KeyX/.test(e.code)){keys.add(e.code);kb();}});
   addEventListener('keyup',e=>{if(e.code==='Space')drive.delete('hand');keys.delete(e.code);kb();});
-  const reset=()=>{keys.clear();drive.clear();held.clear();pressed.clear();touches.clear();sprintTouch=false;stickId=null;setStick(0,0);};
+  const reset=()=>{keys.clear();drive.clear();held.clear();aiming=false;document.querySelector('[data-fight=aim]').classList.remove('on');pressed.clear();touches.clear();sprintTouch=false;stickId=null;setStick(0,0);};
   addEventListener('blur',reset);
-  return {move,look,drive,get attackHeld(){return held.has('attack')||keys.has('KeyF');},get block(){return held.has('block')||keys.has('KeyQ');},get aim(){return held.has('aim')||keys.has('KeyZ');},get dragging(){return touches.size>0;},reset,consume:a=>pressed.delete(a),get sprint(){return sprintTouch||keys.has('ShiftLeft');},get walk(){return keys.has('KeyX');}};
+  return {move,look,drive,get attackHeld(){return held.has('attack')||keys.has('KeyF');},get block(){return held.has('block')||keys.has('KeyQ');},get aim(){return aiming||keys.has('KeyZ');},get dragging(){return touches.size>0;},reset,consume:a=>pressed.delete(a),get sprint(){return sprintTouch||keys.has('ShiftLeft');},get walk(){return keys.has('KeyX');}};
 }

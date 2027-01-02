@@ -82,3 +82,16 @@ button:disabled{opacity:.4}
 [data-drive=horn]::before{content:"📣"}
 [data-drive=exit]::before{content:"🚪"}
 [data-drive=view]::before{content:"👁️"}
+/* lower, smaller dashboard so the road stays visible */
+#cockpit div{bottom:auto;top:calc(100% - .72 * 100vw * 672 / 1584)}
+#needle{position:absolute;width:3px;margin-left:-1.5px;background:#ff4433;transform-origin:50% 100%}
+#cross{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 4px #000;pointer-events:none}
+#cross::before,#cross::after{content:"";position:absolute;background:#ff4433}
+#cross::before{left:10px;top:-7px;width:2px;height:36px}#cross::after{top:10px;left:-7px;height:2px;width:36px}
+#actions button.on{background:var(--brass)}
+@media (max-height:380px){
+ #actions:not([hidden]){grid-template-columns:repeat(4,44px);gap:4px}#actions button,#actions button:not(:empty){width:44px;height:42px;font-size:.52rem!important}
+ #actions button::before,#drive button::before{font-size:1rem}
+ #drive{grid-template-columns:repeat(3,52px);gap:4px}#drive button{width:52px;height:44px}
+ #env button,#tools button,#pause{padding:3px 9px;font-size:.72rem;min-width:0}
+}

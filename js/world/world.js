@@ -25,7 +25,7 @@ export async function createWorld(scene){
   const hit=(list,x,z,r)=>list.some(c=>x>c[0]-r&&x<c[1]+r&&z>c[2]-r&&z<c[3]+r);
   const solid=(x,z,r=0.3)=>zone.bounds(x,z)||hit(zone.colliders,x,z,r);
   const blocked=(x,z,r=0.3)=>solid(x,z,r)||hit(zone.props,x,z,r)||hit(zone.boxes(),x,z,r);
-  return {sun,load,solid,blocked,people,spots,groundY:(x,z)=>zone.groundY(x,z),update:(dt,p)=>zone.update(dt,p),toggle(k){if(k==='night')state.time=(state.time+1)%3;else state[k]=!state[k];apply();},
+  return {sun,load,solid,blocked,people,spots,groundY:(x,z)=>zone.groundY(x,z),update:(dt,p)=>zone.update(dt,p),take:p=>zone.take?.(p)??null,toggle(k){if(k==='night')state.time=(state.time+1)%3;else state[k]=!state[k];apply();},
     get time(){return state.time;},get dust(){return state.dust;},get group(){return zone.group;},
     get id(){return current;},get colliders(){return zone.colliders;},get spawn(){return zone.spawn;},get airport(){return zone.airport;}};
 }

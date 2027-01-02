@@ -11,6 +11,8 @@ import {createGraphics} from './graphics/graphics.js';
 import {loadCharacters,updateCharacters} from './characters/characters.js';
 import {loadCity} from './world/city.js';
 import {loadFleet} from './vehicles/fleet.js';
+import {createPassengers} from './economy/passengers.js';
+import {createHeld} from './combat/held.js';
 import {createTravel} from './travel/travel.js';
 import {createDirector} from './cinematic/director.js';
 import {createMusic,setAudioHidden} from './audio/audio.js';
@@ -61,13 +63,15 @@ async function start(){
     return [`${name}: ${info}`,()=>pick(s,r),!pick||r?.error==='newer'];}));}
   async function saveMenu(){const rows=await slotRows(async s=>{try{snapshot();await write(s,saved);$('toast').textContent='اتحفظت';}catch{$('toast').textContent='تعذر الحفظ';}toastT=4;closePanel();});panel('احفظ في خانة',rows.slice(1));}
   async function loadMenu(){panel('تحميل',await slotRows(async(s,r)=>{if(!r||r.error)return;closePanel();await play(r.data);}));}
+  const held=createHeld(engine.scene,player);
+  const riders=createPassengers(engine.scene,world,driving,n=>{missions.state.money+=n;if(playing)snapshot();},m=>{$('toast').textContent=m;toastT=4;});
   const snapshot=()=>{const p=driving?.active?driving.exitPoint()??SPAWN:player.root.position;saved={x:p.x,z:p.z,yaw:input.look.yaw,combat:combat.serialize(),story:missions.serialize(),dest:world.id,eco:economy.serialize()};return write('auto',saved).catch(()=>{$('toast').textContent='تعذر الحفظ — التقدم الأخير مش محفوظ';toastT=6;});};
   function hud(){const d=!!driving?.active;$('actions').hidden=$('env').hidden=d;$('drive').hidden=!d;}
   async function play(state){
     playing=false;travel.reset();
     try{await world.load(state.dest??'cairo');}catch(e){console.error(e);$('toast').textContent='تعذر تحميل المكان، رجعناك القاهرة';toastT=5;await world.load('cairo');state={...state,...world.spawn,dest:'cairo'};}
     if(world.blocked(state.x,state.z))state={...world.spawn,dest:state.dest,combat:state.combat,story:state.story};
-    missions.reset();police.reset();crash=0;driving?.home();combat.reset(state.combat);hud();player.reset(state.x,state.z);input.look.yaw=state.yaw;input.reset();
+    missions.reset();police.reset();riders.reset();crash=0;driving?.home();combat.reset(state.combat);hud();player.reset(state.x,state.z);input.look.yaw=state.yaw;input.reset();
     menu.hide();$('hud').hidden=false;missions.reset(state.story);economy.reset(state.eco);map.clear();closePanel();playing=true;arrive(world.id);
     $('notice').textContent=!storageOk?'الحفظ غير متاح':'';
   }
@@ -87,23 +91,30 @@ async function start(){
     else if(playing&&panelEl.hidden&&!map.isOpen&&!missions.open&&!travel.open&&!travel.busy){
       const home=world.id==='cairo';economy.update(dt,home);map.update();
       if(home){missions.update(dt);$('objective').textContent=missions.hud();}if((toastT-=dt)<=0)$('toast').textContent='';
-      if(driving?.active){
+      if(driving?.entering){driving.update(dt);if(driving.active){hud();if(!economy.data.taxi)police.event('theft');}input.consume('interact');}
+      else if(driving?.active){
         driving.update(dt);if(input.consume('horn'))audio.horn();if(input.consume('view'))driving.toggleView();
         if(input.consume('interact')){if(driving.exit())hud();else $('notice').textContent='وقف العربية الأول';}
         const s=driving.state;combat.update(dt,false);if(driving.active)$('notice').textContent=`${Math.round(Math.abs(s.speed)*3.6)} كم/س — تلفيات ${Math.round(s.damage*100)}%`;
       }else{
         player.update(dt,input);
         if(input.consume('interact')){const p=player.root.position;
-          if(driving?.near(p)){driving.enter();hud();if(!economy.data.taxi)police.event('theft');}
+          /* story and shops win over cars parked beside them */
+          const spot=()=>world.spots.find(s=>Math.hypot(s.x-p.x,s.z-p.z)<2.5);
+          if(home&&(missions.interact()||economy.interact())){}
           else if(travel.interact()){}
-          else if(!home){const s=world.spots.find(s=>Math.hypot(s.x-p.x,s.z-p.z)<2.5);if(s&&player.interact())ui.toast(s.text);}
-          else if(!missions.interact()&&!economy.interact()&&!combat.pickup()&&player.interact()){const s=world.spots.find(s=>Math.hypot(s.x-p.x,s.z-p.z)<2.5);if(s)$('notice').textContent=s.text;}}
+          else if(driving?.near(p))driving.enter();
+          else{const car=home&&driving&&world.take(p);
+            if(car){driving.take(car);driving.enter();}
+            else if(!(home&&combat.pickup())&&player.interact()){const s=spot();if(s)ui.toast(s.text);}}}
         if(home)combat.update(dt,true);else for(const a of ['attack','switch','reload','drop','dodge'])input.consume(a);
         const p=player.root.position;$('use').textContent=driving?.near(p)?'اركب':combat.nearDrop()?'خد':'تفاعل';
         if(home&&(!player.busy||player.state!=='interact'))$('notice').textContent=combat.hud();
       }
       if(home)police.update(dt);
       const s=driving?.state;if(driving?.active){if(s.damage>crash)police.event('property');if(Math.abs(s.speed)>16)police.event('reckless');}crash=s?.damage??0;
+      const job=riders.update(dt,home);if(job)$('objective').textContent=job;
+      if(driving&&!driving.active&&!driving.entering&&$('actions').hidden&&!director.active)hud();
       $('wanted').textContent=home?police.hud():'';if(!home)$('notice').textContent='';
       if((timer+=dt)>5){timer=0;snapshot();}}
     world.update(dt,player.root.position);
@@ -111,11 +122,14 @@ async function start(){
     const cab=!director.active&&playing&&!!driving?.inside,cam=engine.camera;
     $('cockpit').hidden=!cab;if(driving&&!driving.away&&!director.active)driving.model.visible=!cab;
     if(cab){const s=driving.state,fx=Math.sin(s.h),fz=Math.cos(s.h),x=s.x+fz*0.35,z=s.z-fx*0.35;
-      cam.position.set(x,1.35,z);cam.lookAt(x+fx*10,1.2,z+fz*10);cam.fov=68;cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*0.2,innerWidth,innerHeight);
+      cam.position.set(x,1.35,z);cam.lookAt(x+fx*10,1.2,z+fz*10);cam.fov=68;cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*0.08,innerWidth,innerHeight);
+      $('needle').style.transform=`rotate(${-130+Math.min(1,Math.abs(s.speed)*3.6/200)*260}deg)`;
       $('wheel').style.transform=`rotate(${driving.wheelTurn}rad)`;}
     else{if(cam.view?.enabled){cam.clearViewOffset();cam.fov=60;cam.updateProjectionMatrix();}}
+    input.look.aim=input.aim&&!driving?.active;
     if(!director.active&&!cab)updateCamera(engine.camera,player.root.position,input.look,world.solid,dt,player.state==='interact');
-    graphics.update(dt);updateCharacters(dt,engine.camera,world.time);graphics.render();
+    graphics.update(dt);held(playing&&!director.active&&!driving?.active?combat.weapon.type:'');
+    $('cross').hidden=!(playing&&input.aim&&!driving?.active&&!director.active);updateCharacters(dt,engine.camera,world.time);graphics.render();
   });
   const net=()=>{$('net').textContent=navigator.onLine?'':'مفيش نت — بتلعب من النسخة المحفوظة';};addEventListener('online',net);addEventListener('offline',net);net();
   navigator.serviceWorker?.ready.then(()=>{window.offlineReady=true;});

@@ -18,6 +18,7 @@ function wrap(scene){
   const names=Object.keys(bones),find=(re,left)=>names.find(n=>re.test(n)&&(bones[n].x>0)===left);
   const ENDS={shoulder:/^(upperarm|(Left|Right)Arm$)/,elbow:/^(lowerarm|(Left|Right)ForeArm$)/,wrist:/^(hand_.$|(Left|Right)Hand$)/,hip:/^(thigh|(Left|Right)UpLeg$)/,knee:/^(calf|(Left|Right)Leg$)/,ankle:/^(foot|(Left|Right)Foot$)/};
   const neckName=names.find(n=>/^(neck_01|neck)$/i.test(n)),neckY=neckName?bones[neckName].y:box.min.y+height*.84,hipName=find(ENDS.hip,true),hipY=hipName?bones[hipName].y:box.min.y+height*.5;
+  const chin=box.max.y-height*.132;
   const v=new THREE.Vector3(),tri=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()],normal=new THREE.Vector3(),tmp=new THREE.Vector3();
   scene.traverse(mesh=>{
     if(!mesh.isSkinnedMesh)return;
@@ -25,7 +26,7 @@ function wrap(scene){
     mesh.geometry=geo;mesh.skeleton.update();
     for(let i=0;i<count;i+=3){
       for(let k=0;k<3;k++)mesh.getVertexPosition(i+k,tri[k]).applyMatrix4(mesh.matrixWorld);
-      normal.subVectors(tri[1],tri[0]).cross(tmp.subVectors(tri[2],tri[0]));const back=normal.z<-0.2*normal.length();
+      normal.subVectors(tri[1],tri[0]).cross(tmp.subVectors(tri[2],tri[0]));const head=(tri[0].y+tri[1].y+tri[2].y)/3>chin,back=normal.z<(head?-0.55:-0.2)*normal.length();
       for(let k=0;k<3;k++){
         v.copy(tri[k]);let best=0;for(let j=1;j<4;j++)if(w.getComponent(i+k,j)>w.getComponent(i+k,best))best=j;
         const bone=mesh.skeleton.bones[idx.getComponent(i+k,best)].name,part=PART.find(p=>p[0].test(bone)),left=v.x>0;
@@ -36,7 +37,9 @@ function wrap(scene){
           X=P[0]+qx*t+(-qy/l)*off;Y=P[1]-qy*t-(qx/l)*off;
         }else{
           X=v.x/height;
-          Y=v.y>neckY?J.neck[1]*(box.max.y-v.y)/(box.max.y-neckY):J.neck[1]+(J.hip[1]-J.neck[1])*(neckY-v.y)/(neckY-hipY);
+          /* head top -> photo crown, chin -> photo chin, then neck down to hips */
+          Y=v.y>chin?.012+(.138-.012)*(box.max.y-v.y)/(box.max.y-chin):v.y>neckY?.138+(J.neck[1]-.138)*(chin-v.y)/(chin-neckY):J.neck[1]+(J.hip[1]-J.neck[1])*(neckY-v.y)/(neckY-hipY);
+          if(v.y>chin)X*=.92;
         }
         /* the front photo shows the person's left on the right of the picture; the back photo the reverse */
         const px=128+(back?-X:X)*768;
@@ -62,7 +65,7 @@ export async function loadCharacters(){
     let data;try{data=await (await fetch(`assets/models/people/${anims}.json`)).json();}catch(e){console.warn('animations unavailable',e);continue;}
     const g=await loadRigged(`assets/models/people/${file}.glb`);if(!g)continue;
     const hips=g.scene.getObjectByName('pelvis')??g.scene.getObjectByName('Hips'),p=hips.position.clone(),rest=data._hr??[0,0,0],clips=[];
-    for(const [from,name] of Object.entries({Idle:'Idle',Walk:'Walk',Run:'Run',Punch:'Punch','Hit Reaction':'Hit Reaction',Death:'Down',Block:'Block','Sitting Idle':'Sitting Idle'})){const c=data[from];if(!c?.q)continue;
+    for(const [from,name] of Object.entries({Idle:'Idle',Walk:'Walk',Run:'Run',Punch:'Punch',Kick:'Kick','Hit Reaction':'Hit Reaction',Death:'Down',Block:'Block','Sitting Idle':'Sitting Idle'})){const c=data[from];if(!c?.q)continue;
       const times=Array.from({length:c.n},(_,i)=>Math.min(c.dur,i/c.fps));
       const tracks=Object.entries(c.q).filter(([b])=>g.scene.getObjectByName(b)).map(([b,q])=>new THREE.QuaternionKeyframeTrack(b+'.quaternion',times,q));
       if(c.hy)tracks.push(new THREE.VectorKeyframeTrack(hips.name+'.position',times,c.hy.map((v,i)=>p.getComponent(i%3)+v-rest[i%3])));
@@ -72,26 +75,35 @@ export async function loadCharacters(){
   }
 }
 /* bend angles (radians) for moves that have no recorded clip: [hip, knee, back] */
-const POSE={jump:[-.9,1.5,.1],fall:[-.5,.8,0],land:[-.8,1.4,.3],crouch:[-1.2,2,.5],crouchwalk:[-.9,1.5,.5],dodge:[-.5,.9,-.3]};
+const POSE={jump:[-.9,1.5,.1],fall:[-.5,.8,0],land:[-.8,1.4,.3],crouch:[-1.05,1.7,.35],crouchwalk:[-.75,1.3,.35],dodge:[-.5,.9,-.3]};
 const axis=new THREE.Vector3(),q=new THREE.Quaternion();
 function bend(bone,root,angle){if(!bone||Math.abs(angle)<.01)return;root.getWorldQuaternion(q);axis.set(1,0,0).applyQuaternion(q);bone.getWorldQuaternion(q).invert();bone.rotateOnAxis(axis.applyQuaternion(q),angle);bone.updateMatrixWorld(true);}
+/* swing a bone so that its child points straight ahead */
+const a1=new THREE.Vector3(),a2=new THREE.Vector3(),fwd=new THREE.Vector3(),turn=new THREE.Quaternion(),parentQ=new THREE.Quaternion(),worldQ=new THREE.Quaternion();
+function aimBone(bone,child,root,k){bone.getWorldPosition(a1);child.getWorldPosition(a2);a2.sub(a1).normalize();root.getWorldQuaternion(worldQ);fwd.set(0,0,1).applyQuaternion(worldQ);
+  turn.setFromUnitVectors(a2,fwd);parentQ.identity().slerp(turn,k);bone.getWorldQuaternion(worldQ);parentQ.multiply(worldQ);bone.parent.getWorldQuaternion(turn).invert();bone.quaternion.copy(turn.multiply(parentQ));bone.updateMatrixWorld(true);}
 /* Returns {root, update(state,speed,dt)}, or null if the files did not load. */
 export function character(name,tint,shadow=true){
   const body=bodies[WOMEN.test(name)?'woman':'man']??bodies.man;if(!body||!atlas[name])return null;
   const root=new THREE.Group(),model=clone(body.scene),k=H[name]/body.height;model.scale.setScalar(k);model.position.y=body.foot*k;root.add(model);
   const m=new THREE.MeshStandardMaterial({map:atlas[name],roughness:1,emissive:'#fff',emissiveMap:atlas[name],emissiveIntensity:0.18,side:THREE.DoubleSide});if(tint)m.color.set(tint);
-  model.traverse(o=>{if(!o.isMesh)return;if(/teeth|tongue/i.test(o.material.name)){o.visible=false;return;}o.material=m;o.castShadow=shadow;o.frustumCulled=false;});
+  model.traverse(o=>{if(!o.isMesh)return;if(/teeth|tongue/i.test(o.material.name)||(WOMEN.test(name)&&/short/i.test(o.material.name))){o.visible=false;return;}o.material=m;o.castShadow=shadow;o.frustumCulled=false;});
   const pick=re=>{const out=[];model.traverse(o=>{if(o.isBone&&re.test(o.name))out.push(o);});return out;};
+  const feet=pick(/^(foot_[lr]|(Left|Right)Foot)$/),pos=new THREE.Vector3(),lowest=()=>Math.min(...feet.map(b=>b.getWorldPosition(pos).y))-root.getWorldPosition(new THREE.Vector3()).y;
   const thighs=pick(/^(thigh_[lr]|(Left|Right)UpLeg)$/),knees=pick(/^(calf_[lr]|(Left|Right)Leg)$/),spine=pick(/^(spine_01|Spine)$/),hips=pick(/^(pelvis|Hips)$/)[0];
   const anim=clipAnimator(model,body.clips);anim.update('idle',0,Math.random()*2);const now=[0,0,0];
   function update(state,speed,dt){
     anim.update(state,speed,dt);const want=POSE[state]??[0,0,0],f=1-Math.exp(-14*dt);for(let i=0;i<3;i++)now[i]+=(want[i]-now[i])*f;
-    root.updateMatrixWorld(true);
+    model.position.y=body.foot*k;root.updateMatrixWorld(true);const ground=feet.length?lowest():0;
     for(const b of thighs)bend(b,root,now[0]);for(const b of knees)bend(b,root,now[1]);for(const b of spine)bend(b,root,now[2]);
-    /* lower the body when crouched so the feet stay on the ground */
-    model.position.y=body.foot*k-(state.startsWith('crouch')||state==='land'?Math.min(1,now[1]/2)*0.35:0);
+    /* raise the gun arm while aiming or shooting */
+    lift+=((state==='aim'||state==='shoot'?1:0)-lift)*f;
+    if(lift>.02&&arm&&fore&&hand){aimBone(arm,fore,root,lift);aimBone(fore,hand,root,lift);}
+    /* keep the feet where they were before bending, so the hips drop instead of the legs floating */
+    if(feet.length&&(state.startsWith('crouch')||state==='land'))model.position.y+=ground-lowest();
   }
-  return {root,update};
+  const hand=pick(/^(hand_r|RightHand)$/)[0],arm=pick(/^(upperarm_r|RightArm)$/)[0],fore=pick(/^(lowerarm_r|RightForeArm)$/)[0];let lift=0;
+  return {root,update,hand};
 }
 const CROWD=['hijab_blue','orange','abaya','suit','hijab_pink','tracksuit','lavender','old_gray','hijabgray','blackshirt','hijab_teal'];let n=0;
 /* Street people keep the old interface: userData.walk(time, amount) and userData.limbs. */

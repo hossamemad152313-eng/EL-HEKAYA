@@ -58,7 +58,8 @@ export function createGraphics(engine,world,player,driving){
     if(world.group!==group)dress();if(time!==world.time||dusty!==world.dust)light();
     const p=player.root.position;
     /* shadow map follows the player so its resolution is spent nearby */
-    const d=SUN[world.time];world.sun.position.set(p.x+d[0],d[1],p.z+d[2]);world.sun.target.position.set(p.x,0,p.z);
+    /* move the shadow window in whole steps so edges do not shimmer */
+    const d=SUN[world.time],gx=Math.round(p.x/4)*4,gz=Math.round(p.z/4)*4;world.sun.position.set(gx+d[0],d[1],gz+d[2]);world.sun.target.position.set(gx,0,gz);world.sun.shadow.normalBias=0.06;
     /* distance culling for people */
     for(const n of world.people)n.m.visible=Math.hypot(n.m.position.x-camera.position.x,n.m.position.z-camera.position.z)<q.view;
     if(q.particles){
