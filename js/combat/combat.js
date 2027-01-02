@@ -17,7 +17,7 @@ export function createCombat(scene,world,player,input,sfx,emit=()=>{}){
   }
   function reset(data){
     health=data?.health??100;
-    inv=structuredClone(data?.inv??[{type:'fists'},...['pistol','rifle','shotgun','stick'].map(type=>({type,...(WEAPONS[type].mag&&{ammo:WEAPONS[type].mag,reserve:WEAPONS[type].reserve})}))]);cur=0;cool=0;pending=null;msgT=0;
+    inv=structuredClone(data?.inv?.length>1?data.inv:[{type:'fists'},...['pistol','rifle','shotgun','stick'].map(type=>({type,...(WEAPONS[type].mag&&{ammo:WEAPONS[type].mag,reserve:WEAPONS[type].reserve})}))]);cur=0;cool=0;pending=null;msgT=0;
     for(const d of drops)discard(scene,d.m);drops=[];
     for(const [t,x,z] of PICKUPS)if(!inv.some(w=>w.type===t))addDrop(t,x,z);
     for(const n of world.people){n.hp=100;n.ai=null;n.m.rotation.x=0;}

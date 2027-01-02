@@ -135,6 +135,6 @@ async function start(){
   navigator.serviceWorker?.ready.then(()=>{window.offlineReady=true;});
   $('bar').value=1;$('loading').hidden=true;menu.main();
   window.hekaya={economy,map,graphics,director,missions,police,combat,driving,player,missing,engine,input,world};
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('service-worker.js').catch(console.warn);
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('service-worker.js',{updateViaCache:'none'}).catch(console.warn);
 }
 start().catch(e=>{console.error(e);$('loadText').textContent='تعذر تشغيل اللعبة: '+e.message;});
